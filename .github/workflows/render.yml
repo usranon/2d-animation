@@ -1,0 +1,104 @@
+name: 2D Animation
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "setup = unzip kit, doctor = check, render = full MP4"
+        required: true
+        default: "setup"
+        type: choice
+        options:
+          - setup
+          - doctor
+          - render
+      target:
+        description: "Film python file to render (for render mode)"
+        required: false
+        default: "examples/water_demo.py"
+      title:
+        description: "Simple video name (e.g. water-test)"
+        required: false
+        default: "video"
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Python 2D engine & Burmese/Indic fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq unzip ffmpeg python3-numpy python3-cairo python3-pil python3-gi gir1.2-pango-1.0 fonts-noto-core
+          fc-cache -f
+
+      - name: Unpack 2d-animation.zip (setup mode)
+        if: ${{ inputs.mode == 'setup' }}
+        run: |
+          if [ ! -f "2d-animation.zip" ]; then
+            echo "ERROR: 2d-animation.zip not found in repo root"
+            exit 1
+          fi
+          rm -rf _tmp_unzip
+          mkdir -p _tmp_unzip
+          unzip -q -o 2d-animation.zip -d _tmp_unzip
+          if [ -f "_tmp_unzip/SKILL.md" ]; then
+            SRC="_tmp_unzip"
+          else
+            SRC="$(dirname "$(find _tmp_unzip -maxdepth 3 -name 'SKILL.md' | head -n 1)")"
+          fi
+          echo "Extracting from: $SRC"
+          cp -r "$SRC"/* .
+          rm -rf _tmp_unzip 2d-animation.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || (git commit -m "Unpack 2d-animation.zip" && git push)
+          ls -la
+
+      - name: Run doctor check
+        if: ${{ inputs.mode == 'setup' || inputs.mode == 'doctor' }}
+        run: python3 scripts/doctor.py
+
+      - name: Upload font proof image
+        if: ${{ inputs.mode == 'setup' || inputs.mode == 'doctor' }}
+        uses: actions/upload-artifact@v7
+        with:
+          path: doctor_fonts.png
+          archive: false
+          retention-days: 1
+
+      - name: Render 2D video
+        if: ${{ inputs.mode == 'render' }}
+        id: outname
+        run: |
+          SAFE=$(echo "${{ inputs.title }}" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g; s/--*/-/g; s/^-//; s/-$//')
+          [ -z "$SAFE" ] && SAFE="video"
+          echo "name=$SAFE" >> "$GITHUB_OUTPUT"
+          TARGET="${{ inputs.target }}"
+          DIR="$(dirname "$TARGET")"
+          FILE="$(basename "$TARGET")"
+          cd "$DIR"
+          python3 "$FILE" all --out "$GITHUB_WORKSPACE/${SAFE}.mp4"
+          ls -lh "$GITHUB_WORKSPACE/${SAFE}.mp4"
+
+      - name: Upload video (direct MP4, no zip)
+        if: ${{ inputs.mode == 'render' }}
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.outname.outputs.name }}.mp4
+          archive: false
+          retention-days: 1
+
+      - name: Upload QC sheet
+        if: ${{ inputs.mode == 'render' && hashFiles('**/qc_sheet.jpg') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          path: examples/qc_sheet.jpg
+          archive: false
+          retention-days: 1
