@@ -4,22 +4,23 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "setup = unzip kit, doctor = check, render = full MP4"
+        description: "align_mm = time Burmese voice, storyboard = preview, render = full MP4"
         required: true
-        default: "setup"
+        default: "align_mm"
         type: choice
         options:
-          - setup
-          - doctor
+          - align_mm
+          - storyboard
           - render
+          - doctor
       target:
-        description: "Film python file to render (for render mode)"
+        description: "Film python file"
         required: false
-        default: "examples/water_demo.py"
+        default: "work/film.py"
       title:
-        description: "Simple video name (e.g. water-test)"
+        description: "Simple video name (e.g. dry-canal)"
         required: false
-        default: "video"
+        default: "dry-canal"
 
 permissions:
   contents: write
@@ -31,58 +32,52 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Python 2D engine & Burmese/Indic fonts
+      - name: Install Python 2D engine & Myanmar Pango fonts
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq unzip ffmpeg python3-numpy python3-cairo python3-pil python3-gi gir1.2-pango-1.0 fonts-noto-core
+          sudo apt-get install -y -qq ffmpeg python3-numpy python3-cairo python3-pil python3-gi gir1.2-pango-1.0 libpangocairo-1.0-0 fonts-noto-core
           fc-cache -f
 
-      - name: Unpack 2d-animation.zip (setup mode)
-        if: ${{ inputs.mode == 'setup' }}
+      - name: Align Burmese subtitles (align_mm mode)
+        if: ${{ inputs.mode == 'align_mm' }}
         run: |
-          if [ ! -f "2d-animation.zip" ]; then
-            echo "ERROR: 2d-animation.zip not found in repo root"
-            exit 1
-          fi
-          rm -rf _tmp_unzip
-          mkdir -p _tmp_unzip
-          unzip -q -o 2d-animation.zip -d _tmp_unzip
-          if [ -f "_tmp_unzip/SKILL.md" ]; then
-            SRC="_tmp_unzip"
-          else
-            SRC="$(dirname "$(find _tmp_unzip -maxdepth 3 -name 'SKILL.md' | head -n 1)")"
-          fi
-          echo "Extracting from: $SRC"
-          cp -r "$SRC"/* .
-          rm -rf _tmp_unzip 2d-animation.zip
+          python3 align_mm.py voice.wav work/script.json work/timing.json
+          cat work/timing.json | head -n 20
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git diff --cached --quiet || (git commit -m "Unpack 2d-animation.zip" && git push)
-          ls -la
+          git add work/timing.json
+          git diff --cached --quiet || (git commit -m "Align Burmese timing.json" && git push)
 
       - name: Run doctor check
-        if: ${{ inputs.mode == 'setup' || inputs.mode == 'doctor' }}
+        if: ${{ inputs.mode == 'doctor' }}
         run: python3 scripts/doctor.py
 
-      - name: Upload font proof image
-        if: ${{ inputs.mode == 'setup' || inputs.mode == 'doctor' }}
+      - name: Render storyboard
+        if: ${{ inputs.mode == 'storyboard' }}
+        run: |
+          DIR="$(dirname "${{ inputs.target }}")"
+          FILE="$(basename "${{ inputs.target }}")"
+          cd "$DIR"
+          python3 "$FILE" storyboard
+          ls -lh storyboard.png
+
+      - name: Upload storyboard (direct PNG, no zip)
+        if: ${{ inputs.mode == 'storyboard' }}
         uses: actions/upload-artifact@v7
         with:
-          path: doctor_fonts.png
+          path: work/storyboard.png
           archive: false
           retention-days: 1
 
-      - name: Render 2D video
+      - name: Render full MP4
         if: ${{ inputs.mode == 'render' }}
         id: outname
         run: |
           SAFE=$(echo "${{ inputs.title }}" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g; s/--*/-/g; s/^-//; s/-$//')
           [ -z "$SAFE" ] && SAFE="video"
           echo "name=$SAFE" >> "$GITHUB_OUTPUT"
-          TARGET="${{ inputs.target }}"
-          DIR="$(dirname "$TARGET")"
-          FILE="$(basename "$TARGET")"
+          DIR="$(dirname "${{ inputs.target }}")"
+          FILE="$(basename "${{ inputs.target }}")"
           cd "$DIR"
           python3 "$FILE" all --out "$GITHUB_WORKSPACE/${SAFE}.mp4"
           ls -lh "$GITHUB_WORKSPACE/${SAFE}.mp4"
@@ -92,13 +87,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           path: ${{ steps.outname.outputs.name }}.mp4
-          archive: false
-          retention-days: 1
-
-      - name: Upload QC sheet
-        if: ${{ inputs.mode == 'render' && hashFiles('**/qc_sheet.jpg') != '' }}
-        uses: actions/upload-artifact@v7
-        with:
-          path: examples/qc_sheet.jpg
           archive: false
           retention-days: 1
