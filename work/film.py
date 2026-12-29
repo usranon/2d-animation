@@ -62,8 +62,9 @@ def khamauk(ctx, hx, hy, s=1.0):
     ctx.restore()
 
 def beard(ctx, hx, hy, s=1.0):
+    """Fluffy white beard positioned below mouth so smile & talking remain visible."""
     ctx.save(); ctx.translate(hx, hy); ctx.scale(s, s)
-    C.poly(ctx, C.spline_pts([(-36, 8), (-28, 44), (0, 56), (28, 44), (36, 8), (18, 22), (0, 18), (-18, 22)], 5, True))
+    C.poly(ctx, C.spline_pts([(-32, 24), (-26, 54), (0, 66), (26, 54), (32, 24), (16, 33), (0, 30), (-16, 33)], 5, True))
     C.fs(ctx, "#EAEAEA", "#3A3A44", 3)
     ctx.restore()
 
@@ -81,7 +82,6 @@ def gaung_baung(ctx, hx, hy, s=1.0):
     ctx.save(); ctx.translate(hx, hy); ctx.scale(s, s)
     C.rrect(ctx, -50, -54, 100, 32, 14); C.fs(ctx, "#F6E27F", "#3A2810", 4)
     C.ell(ctx, 48, -32, 16, 10); C.fs(ctx, "#F6E27F", "#3A2810", 3)
-    # neat mustache
     ctx.move_to(-22, 14); ctx.curve_to(-10, 6, 10, 6, 22, 14); C.stroke(ctx, "#1F1B24", 6)
     ctx.restore()
 
@@ -130,7 +130,6 @@ def draw_sky(ctx, t, mode="day"):
     elif mode == "hot":
         C.glow(ctx, 540, 310, 460, "#FFAE42", 0.65)
         C.ell(ctx, 540, 310, 92, 92); C.fill(ctx, "#FFD86B")
-    # soft clouds
     r = C.rng(7)
     for i in range(4):
         cx = (r.uniform(-100, W + 400) + t * (10 + i * 3)) % (W + 500) - 250
@@ -153,13 +152,10 @@ def draw_hills(ctx, mode="day", hy=840):
 def draw_hut(ctx, x, y, s=1.0, flooded=False):
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s)
     if flooded: ctx.rotate(0.14)
-    # stilts
     for sx in (-65, -20, 20, 65):
         ctx.move_to(sx, 0); ctx.line_to(sx, 65); C.stroke(ctx, "#4A321F", 10)
-    # bamboo wall
     C.rrect(ctx, -78, -90, 156, 94, 6); C.fs(ctx, "#D4AE74", "#3A2814", 4)
     C.rrect(ctx, -20, -64, 40, 68, 4); C.fs(ctx, "#5C3D24", "#2B1B0F", 3)
-    # thatched gable roof
     C.poly(ctx, [(-104, -84), (0, -166), (104, -84)]); C.fs(ctx, "#A67C3B", "#3A2810", 5)
     for k in range(-3, 4):
         ctx.move_to(0, -164); ctx.line_to(k * 28, -86); C.stroke(ctx, "#7A5826", 2.5, 0.6)
@@ -175,19 +171,15 @@ def draw_ground_cracks(ctx, y0=980, col="#7A4C24"):
         C.poly(ctx, pts, False); C.stroke(ctx, col, 4, 0.45)
 
 def draw_canal(ctx, y0=1020, depth=1.0, stones=True, water=0.0, t=0.0, muddy=False):
-    """Cross-section/perspective canal running right through the foreground."""
-    # ground behind
     ctx.rectangle(0, y0 - 80, W, H - (y0 - 80))
     ctx.set_source(C.lin(0, y0 - 80, 0, H, [(0, "#C9934F" if not water or muddy else "#6BAE4F"), (1, "#8A5928" if not water or muddy else "#447C36")]))
     ctx.fill()
     if water == 0: draw_ground_cracks(ctx, y0)
-    # canal trough
     half = 210 + 40 * depth
     pts = [(540 - half * 0.55, y0 - 40), (540 + half * 0.55, y0 - 40), (540 + half * 1.45, H + 40), (540 - half * 1.45, H + 40)]
     C.poly(ctx, pts)
     ctx.set_source(C.lin(0, y0, 0, H, [(0, "#5C3A21"), (1, "#3A2210")]))
     ctx.fill()
-    # embankment stones
     if stones:
         for side in (-1, 1):
             for i in range(9):
@@ -196,59 +188,61 @@ def draw_canal(ctx, y0=1020, depth=1.0, stones=True, water=0.0, t=0.0, muddy=Fal
                 sy = C.lerp(y0 - 30, H - 120, p)
                 C.ell(ctx, sx, sy, 22 + 24 * p, 14 + 14 * p)
                 C.fs(ctx, "#8E949E" if i % 2 else "#747A84", "#2A2E35", 3)
-    # water inside canal
     if water > 0:
-        wcol = ("#7A5430", "#4A2F16") if muddy else ("#2EA9DF", "#1A6B96")
+        wcol = ("#5E3E22", "#3A2310") if muddy else ("#2EA9DF", "#1A6B96")
         wpts = [(540 - half * 0.52 * water, y0 - 20), (540 + half * 0.52 * water, y0 - 20), (540 + half * 1.38, H + 40), (540 - half * 1.38, H + 40)]
         C.poly(ctx, wpts)
         ctx.set_source(C.lin(0, y0, 0, H, [(0, wcol[0]), (1, wcol[1])]))
         ctx.fill()
-        # animated ripples flowing down toward camera
+        if muddy:
+            # bright rushing foam splashes at the mouth of the canal
+            for k in range(5):
+                fx = 540 + (k - 2) * 34
+                C.ell(ctx, fx, y0 + 18 + 12 * math.sin(t * 10 + k), 22, 10)
+                C.fill(ctx, "#EFE2CC", 0.78)
         for i in range(10):
             p = ((t * (1.2 if muddy else 0.45) + i * 0.1) % 1)
             ry = C.lerp(y0, H - 60, p)
             rw = C.lerp(40, 260, p)
             ctx.move_to(540 - rw, ry); ctx.line_to(540 + rw, ry)
-            C.stroke(ctx, "#D4B896" if muddy else "#C4EEFF", 5 + 6 * p, 0.55 * (1 - p * 0.4))
+            C.stroke(ctx, "#F3E5CF" if muddy else "#C4EEFF", 5 + 6 * p, 0.65 * (1 - p * 0.35))
 
 def draw_village_well(ctx, x, y):
     C.ell(ctx, x, y + 60, 120, 26); C.fill(ctx, "#000000", 0.25)
     C.rrect(ctx, x - 95, y - 40, 190, 98, 12); C.fs(ctx, "#9CA3AF", "#2A2E35", 5)
     C.ell(ctx, x, y - 40, 95, 28); C.fs(ctx, "#6B7280", "#2A2E35", 5)
-    C.ell(ctx, x, y - 38, 72, 18); C.fill(ctx, "#1E1B18")   # completely dry dark bottom!
+    C.ell(ctx, x, y - 38, 72, 18); C.fill(ctx, "#1E1B18")
     for sx in (-82, 82):
         ctx.move_to(x + sx, y - 40); ctx.line_to(x + sx, y - 220); C.stroke(ctx, "#5A3A20", 14)
     C.poly(ctx, [(x - 115, y - 210), (x, y - 265), (x + 115, y - 210)]); C.fs(ctx, "#8A5A2B", "#2B1B0F", 4)
 
 # ---------- PangoCairo Burmese subtitle overlay ----------
-def draw_mm_sub(ctx, txt, cy=1490):
+def draw_mm_sub(ctx, txt, cy=1510):
     if not txt: return
     if HAS_PANGO:
         layout = PangoCairo.create_layout(ctx)
         layout.set_text(txt, -1)
-        desc = Pango.FontDescription.from_string("Noto Sans Myanmar Bold 38")
+        desc = Pango.FontDescription.from_string("Noto Sans Myanmar Bold 35")
         layout.set_font_description(desc)
         layout.set_alignment(Pango.Alignment.CENTER)
-        layout.set_width(int(920 * Pango.SCALE))
+        layout.set_width(int(970 * Pango.SCALE))
         layout.set_wrap(Pango.WrapMode.WORD_CHAR)
         _, log = layout.get_pixel_extents()
-        x0 = (W - 920) / 2
+        x0 = (W - 970) / 2
         y0 = cy - log.height / 2
         ctx.save()
-        # soft shadow
         ctx.move_to(x0, y0 + 5)
         PangoCairo.layout_path(ctx, layout)
         C.src(ctx, "#000000", 0.55); ctx.fill()
-        # crisp outline + bright yellow fill
         ctx.move_to(x0, y0)
         PangoCairo.layout_path(ctx, layout)
         ctx.set_line_join(cairo.LINE_JOIN_ROUND)
-        ctx.set_line_width(11)
+        ctx.set_line_width(10)
         C.src(ctx, "#1A120A", 0.96); ctx.stroke_preserve()
         C.src(ctx, "#FFD21F", 1.0); ctx.fill()
         ctx.restore()
     else:
-        C.text(ctx, txt, W / 2, cy, 42, "#FFD21F", "sans", align="center", max_w=920)
+        C.text(ctx, txt, W / 2, cy, 40, "#FFD21F", "sans", align="center", max_w=960)
 
 @film.overlay
 def subtitles(ctx, T, fi):
@@ -265,14 +259,14 @@ def s1(ctx, t, S):
     draw_hut(ctx, 220, 900, 0.95); draw_hut(ctx, 880, 910, 0.9)
     draw_canal(ctx, 1010, depth=0.35, stones=False, water=0.0)
     swing = math.sin(t * 4.5)
-    draw_old_man(ctx, 510, 1280, 1.35, S.T, 1, "neutral", hands=dict(r=(75 + swing * 22, 10 + swing * 35), l=(45, 25)), tool_ang=-0.4 + swing * 0.55)
+    draw_old_man(ctx, 490, 1280, 1.35, S.T, 1, "neutral", hands=dict(r=(75 + swing * 22, 10 + swing * 35), l=(45, 25)), tool_ang=0.25 + swing * 0.42)
 
 @film.scene(P(3), P(6), name="villagers laugh", trans="fade", td=0.5)
 def s2(ctx, t, S):
     C.Cam([(0, 540, 960, 1.0, 0), (S.dur, 540, 980, 1.08, 0, "io")], bounds=(0, 0, W, H)).apply(ctx, t)
     draw_sky(ctx, S.T, "hot"); draw_hills(ctx, "hot", 820)
     draw_canal(ctx, 1010, depth=0.45, stones=False, water=0.0)
-    draw_old_man(ctx, 260, 1290, 1.25, S.T, 1, "neutral", hands=dict(r="hip"), tool_ang=-0.3)
+    draw_old_man(ctx, 260, 1290, 1.25, S.T, 1, "neutral", hands=dict(r="hip"), tool_ang=0.25)
     bob = math.sin(t * 7) * 6
     draw_villager(ctx, FARMER_A, 690, 1270 + bob, 1.15, S.T, -1, "laugh", hands=dict(r="point"), lcol="#2D5A4A")
     draw_villager(ctx, FARMER_B, 870, 1285 - bob, 1.12, S.T, -1, "laugh", hands=dict(r="wave"), lcol="#3A4A6B")
@@ -283,7 +277,7 @@ def s3(ctx, t, S):
     draw_sky(ctx, S.T, "golden" if S.u > 0.5 else "day"); draw_hills(ctx, "golden" if S.u > 0.5 else "day", 820)
     draw_canal(ctx, 1000, depth=0.45 + 0.55 * S.u, stones=S.u > 0.35, water=0.0)
     swing = math.sin(t * 5.2)
-    draw_old_man(ctx, 540, 1300, 1.35, S.T, -1 if S.u > 0.5 else 1, "happy", hands=dict(r=(70 + swing * 20, 15 + swing * 30)), tool_ang=0.25 + swing * 0.45)
+    draw_old_man(ctx, 540, 1300, 1.35, S.T, -1 if S.u > 0.5 else 1, "happy", hands=dict(r=(70 + swing * 20, 15 + swing * 30)), tool_ang=0.35 + swing * 0.4)
 
 @film.scene(P(10), P(13), name="5 years rain or shine", trans="fade", td=0.5)
 def s4(ctx, t, S):
@@ -291,7 +285,7 @@ def s4(ctx, t, S):
     C.Cam([(0, 540, 960, 1.0, 0), (S.dur, 540, 990, 1.08, 0, "io")], bounds=(0, 0, W, H)).apply(ctx, t)
     draw_sky(ctx, S.T, "storm" if storm else "hot"); draw_hills(ctx, "storm" if storm else "hot", 820)
     draw_canal(ctx, 1010, depth=0.95, stones=True, water=0.0)
-    draw_old_man(ctx, 320, 1290, 1.25, S.T, 1, "neutral", hands=dict(r="hip"), tool_ang=-0.2)
+    draw_old_man(ctx, 320, 1290, 1.25, S.T, 1, "neutral", hands=dict(r="hip"), tool_ang=0.2)
     draw_villager(ctx, KID_A, 690, 1280, 0.92, S.T, -1, "laugh", hands=dict(r="wave"), lcol="#2E4057")
     draw_villager(ctx, KID_B, 850, 1290, 0.9, S.T, -1, "laugh", hands=dict(r="point"), lcol="#3D405B")
     if storm: st.rain(ctx, S.T, 0.9)
@@ -319,7 +313,6 @@ def s7(ctx, t, S):
     cam = C.Cam([(0, 540, 960, 1.0, 0), (S.dur, 540, 1020, 1.12, 0, "io")], hand=10, bounds=(0, 0, W, H))
     cam.shake(1.2, 22, 0.7).apply(ctx, t)
     draw_sky(ctx, S.T, "storm"); draw_hills(ctx, "storm", 780)
-    # surging muddy river flooding neighbor village
     wave_y = C.lerp(1120, 980, C.smooth(S.u))
     ctx.rectangle(0, 900, W, H - 900); C.fill(ctx, "#4A3A26")
     draw_hut(ctx, 260, 1120, 1.15, flooded=True); draw_hut(ctx, 810, 1160, 1.1, flooded=True)
@@ -341,7 +334,6 @@ def s8(ctx, t, S):
 def s9(ctx, t, S):
     C.Cam([(0, 540, 960, 1.08, 0), (S.dur, 540, 980, 1.0, 0, "io")], bounds=(0, 0, W, H)).apply(ctx, t)
     draw_sky(ctx, S.T, "dawn"); draw_hills(ctx, "dawn", 810)
-    # lush green village + shimmering blue reservoir pond
     ctx.rectangle(0, 900, W, H - 900); C.fill(ctx, "#5BAA4B")
     draw_hut(ctx, 210, 940, 0.95); draw_hut(ctx, 870, 940, 0.95)
     C.ell(ctx, 540, 1230, 410, 175)
